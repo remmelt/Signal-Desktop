@@ -1006,6 +1006,49 @@ export const CompositionArea = memo(function CompositionArea({
     launchFilePicker();
   });
 
+  // Typing a character while nothing editable has focus (e.g. after clicking
+  // the timeline) moves focus to the composer. Focusing synchronously during
+  // keydown makes the browser deliver this same keystroke to the composer.
+  const onTypeToFocusComposer = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      hasOverlay ||
+      isDisabled ||
+      // Don't type into a window that has focus but can't be seen
+      document.visibilityState !== 'visible' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      // Single printable character, excluding Space: Space activates focused
+      // messages, buttons and checkboxes, and scrolls the timeline.
+      !/^\S$/u.test(event.key)
+    ) {
+      return;
+    }
+
+    const { activeElement } = document;
+    if (
+      activeElement == null ||
+      (activeElement !== document.body &&
+        !activeElement.closest('#app-container')) ||
+      (activeElement instanceof HTMLElement &&
+        (activeElement.isContentEditable ||
+          activeElement.matches('input, textarea, select')))
+    ) {
+      return;
+    }
+
+    inputApiRef.current?.focus();
+  });
+
+  useEffect(() => {
+    window.addEventListener('keydown', onTypeToFocusComposer);
+    return () => {
+      window.removeEventListener('keydown', onTypeToFocusComposer);
+    };
+  }, []);
+
   useEffect(() => {
     return tinykeys(
       window,
